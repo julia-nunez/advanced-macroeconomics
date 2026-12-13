@@ -1,0 +1,79 @@
+---
+title: "Advanced Macroeconometrics Project"
+author:
+  - "Member 1"
+  - "Member 2"
+date: today
+format:
+  html:
+    toc: true
+    code-fold: show
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## Setup
+
+```{r}
+#| label: setup
+
+# Load packages your group needs (uncomment as you install/use them):
+# library(tidyverse)
+# library(tseries)
+# library(vars)
+# library(urca)
+```
+
+## 1. Introduction & Research Question
+
+*State your macroeconomic question, motivation, and main hypotheses here.*
+
+## 2. Data Description & Preparation
+
+*Describe your data sources (e.g., FRED, OECD, Eurostat), sample period, frequency, and transformations (logs, first differences, seasonal adjustment).*
+
+```{r}
+#| label: data-example
+
+# Placeholder example using built-in R time series data — replace with your dataset
+data("AirPassengers")
+summary(AirPassengers)
+```
+
+```{r}
+#| label: fig-series
+#| fig-cap: "Placeholder time series plot (replace with your macroeconomic series)."
+
+plot(
+  AirPassengers,
+  main = "Example Time Series",
+  xlab = "Time",
+  ylab = "Value",
+  col = "steelblue",
+  lwd = 2
+)
+```
+
+## 3. Econometric Methodology
+
+*Specify your econometric model here. Quarto supports LaTeX equations, for example a $\text{VAR}(p)$ model:*
+
+$$
+y_t = c + A_1 y_{t-1} + \dots + A_p y_{t-p} + u_t, \qquad u_t \sim \mathcal{N}(0, \Sigma)
+$$
+
+## 4. Empirical Results
+
+*Present estimation outputs, diagnostic tests (unit root tests, lag selection, residual checks), impulse response functions, or forecast evaluations.*
+
+```{r}
+#| label: estimation
+
+# Add your model estimation code here
+```
+
+## 5. Conclusion
+
+*Summarize your main findings, economic interpretation, and limitations.*

@@ -1,0 +1,19 @@
+# Quarto temporary and cache files
+/.quarto/
+*_cache/
+*_files/
+
+# Rendered outputs (ignored to avoid merge conflicts in group work;
+# remove a line below if your group wants to track the final HTML/PDF)
+*.html
+*.pdf
+*.docx
+
+# R / RStudio temporary files
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# macOS system files
+.DS_Store
