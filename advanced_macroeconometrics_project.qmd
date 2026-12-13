@@ -1,71 +1,168 @@
 ---
-title: "Advanced Macroeconometrics Project"
+title: "Paper Replication - The Macroeconomic Consequences of Import Tariffs and Trade Policy Uncertainty"
+subtitle: "Advanced Macroeconometrics"
 author:
   - "Julia"
   - "Paola"
   - "Thea"
 date: today
-format:
-  html:
-    toc: true
-    code-fold: show
 execute:
+  eval: true
   echo: true
   warning: false
   message: false
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    code-fold: show
+    code-summary: "Show code"
+    number-sections: true
+    theme: cosmo
 ---
 
-## Setup
+# Replication Code: Macroeconomic Uncertainty of Trade Policy - Introduction
+
+## Objective and Context
+
+This notebook replicates the baseline model of **Boer and Rieth Working Paper - The Macroeconomic Consequences of Import Tariffs and Trade Policy Uncertainty**.
+
+Motivated by the late trade policy uncertainty lived during the first Trump's US presidential administration, the authors study: *What are the effects of imports tariffs in large open economies?* and *What is the effect of uncertainty about trade policy in such countries?*
+
+To address their research questions, the authors developed a combined ***theoretical and empirical approach to identify import tariff and trade uncertainty shocks***. Theoretically, they constructed a small-scale New Keynesian DSGE model to derive theory-consistent sign restrictions. Alongside narrative sign restrictions—based on key historical episodes of U.S. trade policy—these restrictions were used ***to estimate the dynamic effects of import tariffs and trade uncertainty via a Bayesian VAR.***
+
+# Exploratory Data Analysis (EDA)
+
+## Libraries
 
 ```{r}
-#| label: setup
+#| label: setup-packages
 
-# Load packages your group needs (uncomment as you install/use them):
-# library(tidyverse)
-# library(tseries)
-# library(vars)
-# library(urca)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(purrr)
+library(readxl)
+library(lubridate)
+library(data.table)
+library(here)
+library(readr)
 ```
 
-## 1. Introduction & Research Question
+## Databases
 
-*State your macroeconomic question, motivation, and main hypotheses here.*
+The following databases are needed:
 
-## 2. Data Description & Preparation
-
-*Describe your data sources (e.g., FRED, OECD, Eurostat), sample period, frequency, and transformations (logs, first differences, seasonal adjustment).*
+- [Nominal Effective Exchange Rate](https://www.bruegel.org/publications/datasets/real-effective-exchange-rates-for-178-countries-a-new-database)
 
 ```{r}
-#| label: data-example
+#| label: raw_databases
 
-# Placeholder example using built-in R time series data — replace with your dataset
-data("AirPassengers")
-summary(AirPassengers)
-```
+TPU_index_raw <- read_excel(
+  here("data", "raw", "tpu_web_latest.xlsx"),
+  col_types = "text", sheet = "TPU_QUARTERLY"
+)
 
-```{r}
-#| label: fig-series
-#| fig-cap: "Placeholder time series plot (replace with your macroeconomic series)."
+REER_raw <- read_excel(
+  here("data", "raw", "REER_database_ver19Nov2026.xls"),
+  col_types = "text", sheet = "NEER_MONTHLY_51"
+)
 
-plot(
-  AirPassengers,
-  main = "Example Time Series",
-  xlab = "Time",
-  ylab = "Value",
-  col = "steelblue",
-  lwd = 2
+Exports_raw <- read_csv(
+  here("data", "raw", "OECD.SDD.TPS,DSD_IMTS@DF_IMTS,1.0,filtered,2026-12-09 10-14-30.csv"),
+  show_col_types = FALSE
+)
+
+DSD_PRICE_raw <- read_delim(
+  here("data", "raw", "OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,,filtered,2026-12-07 16-49-49.csv"),
+  delim = ";", show_col_types = FALSE
+)
+
+Imports_raw <- read_delim(
+  here("data", "raw", "OECD.SDD.TPS,DSD_IMTS@DF_IMTS,,filtered,2026-12-07 17-00-30.csv"),
+  delim = ";", show_col_types = FALSE
+)
+
+GDP_raw <- read_delim(
+  here("data", "raw", "GDP.csv"),
+  delim = ";", show_col_types = FALSE
 )
 ```
 
-## 3. Econometric Methodology
+```{r}
+#| label: preview_raw_databases
 
-*Specify your econometric model here. Quarto supports LaTeX equations, for example a $\text{VAR}(p)$ model:*
+head(DSD_PRICE_raw)
+head(Exports_raw)
+head(GDP_raw)
+head(Imports_raw)
+head(REER_raw)
+head(TPU_index_raw)
+```
+
+## Database Treatment
+
+The databases `DSD_PRICE_raw`, `Exports_raw`, and `Imports_raw` share the same headers. Hence, the merge is direct. Meanwhile, `GDP_raw`, `REER_raw`, and `TPU_index_raw` need renaming and data selection.
+
+### GDP
+
+```{r}
+#| label: clean_gdp
+
+head(GDP_raw)
+
+# GDP_raw needs renaming and date transformation, from DD/MM/YYYY to YYYY-Q.
+# For this, we use lubridate.
+GDP_clean <- GDP_raw %>%
+  mutate(
+    d = dmy(observation_date),
+    TIME_PERIOD = paste0(year(d), "-Q", lubridate::quarter(d))
+  ) %>%
+  select(-d)
+
+glimpse(GDP_clean)
+```
+
+### Nominal Effective Exchange Rate (NEER)
+
+REER stands for Real Effective Exchange Rate. We need the **Nominal Effective Exchange Rate NEER (index, base year 2007-12)**. It measures a currency's average value against a basket of foreign currencies, weighted by each partner $k$'s trade share (no inflation correction - CPI).
+
+```{r}
+#| label: clean_REER
+
+# The data is monthly and we need to select only the US column
+head(REER_raw)
+
+REER_clean <- REER_raw %>%
+  mutate("TIME_PERIOD" = sub("M", "-", `Updated: 19 November 2026`)) %>% # sub() pattern matching and replacement
+  select(TIME_PERIOD, NEER_51_US)
+
+glimpse(REER_clean)
+```
+
+### Trade Policy Uncertainty Index (TPU)
+
+```{r}
+#| label: clean_TPU
+
+head(TPU_index_raw)
+
+TPU_index_clean <- TPU_index_raw %>%
+  mutate("TIME_PERIOD" = sub("Q", "-Q", `DATEQ`))
+
+glimpse(TPU_index_clean)
+```
+
+# Econometric Methodology
+
+*Specify your econometric model here (Bayesian VAR with theory-consistent and narrative sign restrictions).*
 
 $$
 y_t = c + A_1 y_{t-1} + \dots + A_p y_{t-p} + u_t, \qquad u_t \sim \mathcal{N}(0, \Sigma)
 $$
 
-## 4. Empirical Results
+# Empirical Results
 
 *Present estimation outputs, diagnostic tests (unit root tests, lag selection, residual checks), impulse response functions, or forecast evaluations.*
 
@@ -75,6 +172,6 @@ $$
 # Add your model estimation code here
 ```
 
-## 5. Conclusion
+# Conclusion
 
 *Summarize your main findings, economic interpretation, and limitations.*
