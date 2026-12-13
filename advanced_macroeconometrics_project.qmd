@@ -1,8 +1,9 @@
 ---
 title: "Advanced Macroeconometrics Project"
 author:
-  - "Member 1"
-  - "Member 2"
+  - "Julia"
+  - "Paola"
+  - "Thea"
 date: today
 format:
   html:
