@@ -105,6 +105,8 @@ head(TPU_index_raw)
 
 The databases `DSD_PRICE_raw`, `Exports_raw`, and `Imports_raw` share the same headers. Hence, the merge is direct. Meanwhile, `GDP_raw`, `REER_raw`, and `TPU_index_raw` need renaming and data selection.
 
+All variables needs to be transform into log, as well, as to transform the observation value into the name of the final variable. Example : In `Exports_raw`, the obs.value variable contains the observed value in level, but we want to transform it into log(obs.value) and then, rename it into log(exports).
+
 ### GDP
 
 ```{r}
@@ -115,11 +117,13 @@ head(GDP_raw)
 # GDP_raw needs renaming and date transformation, from DD/MM/YYYY to YYYY-Q.
 # For this, we use lubridate.
 GDP_clean <- GDP_raw %>%
-  mutate(
-    d = dmy(observation_date),
-    TIME_PERIOD = paste0(year(d), "-Q", lubridate::quarter(d))
+    mutate(d = dmy(observation_date),
+    TIME_PERIOD = paste0(year(d), "-Q", quarter(d)),
+    LEVEL_GDP_Q = parse_number(.data[["GDP (billions of dollars)"]]),
+    LOG_GDP_Q = log(LEVEL_GDP_Q),
+    .keep = "unused"
   ) %>%
-  select(-d)
+  select(-(d))
 
 glimpse(GDP_clean)
 ```
@@ -149,8 +153,7 @@ head(REER_clean)
 
 #note: originally the data was only available at the monthly level, in order to match the frequency I have computed the mean of each quarter, (Q1=01,02,03, etc...). Then, transformed the data into log as indicated in Boer and Rieth Working Paper. 
 
-
-
+# I have transformed the data into log
 
 ```
 
@@ -167,6 +170,7 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+<<<<<<< Updated upstream
 ### Imports 
 Imports transformation in log
 ```{r}
@@ -178,6 +182,9 @@ Imports_clean <- Imports_raw %>%
 head(Imports_clean)
 
 ```
+=======
+
+>>>>>>> Stashed changes
 
 ### Exports variable
 ```{r} 
