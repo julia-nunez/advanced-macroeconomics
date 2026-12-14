@@ -3,7 +3,7 @@ title: "Paper Replication - The Macroeconomic Consequences of Import Tariffs and
 subtitle: "Advanced Macroeconometrics"
 author:
   - "Julia Nunez"
-  - "Paola Galvez"
+  - "Paola Galvez Hernandez"
   - "Thea Bartoletti"
 date: today
 execute:
@@ -55,6 +55,12 @@ library(readr)
 The following databases are needed:
 
 - [Nominal Effective Exchange Rate](https://www.bruegel.org/publications/datasets/real-effective-exchange-rates-for-178-countries-a-new-database)
+- [Gross Domestic Product](https://fred.stlouisfed.org/series/GDP)
+- [Consumer Price Index - Total CPI](https://data-explorer.oecd.org/vis?lc=en&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_PRICES%40DF_PRICES_ALL&df%5Bag%5D=OECD.SDD.TPS&dq=.M.N.CPI.PA._T.N.GY&lom=LASTNPERIODS&lo=13&to%5BTIME_PERIOD%5D=false)
+- [Good imports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
+- [Good exports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
+- [Trade Policy Uncertainty](https://www.policyuncertainty.com/trade_cimpr.html) 
+-[Custom duties](https://fred.stlouisfed.org/series/B235RC1Q027SBEA)
 
 ```{r}
 #| label: raw_databases
@@ -88,6 +94,11 @@ GDP_raw <- read_delim(
   here("data", "raw", "GDP.csv"),
   delim = ";", show_col_types = FALSE
 )
+
+Tariffs_raw <- read_csv(
+  here("data", "raw", "B235RC1Q027SBEA.csv"),
+  show_col_types = FALSE
+)
 ```
 
 ```{r}
@@ -99,6 +110,7 @@ head(GDP_raw)
 head(Imports_raw)
 head(REER_raw)
 head(TPU_index_raw)
+head(Tariffs_raw)
 ```
 
 ## Database Treatment
@@ -196,9 +208,13 @@ head(Imports_clean)
 
 ### CPI
 
+<<<<<<< Updated upstream
 CPI is already in percentage per annumm-growth rate. But still following `Boer and Rieth Working Paper`, all variables must be transform into log-transformation. 
 
 This could be a *good source of Robustness check - no need of any log-transformation*
+=======
+CPI is already in percentage per annumm- growth rate. There is no need of any log-transformation
+>>>>>>> Stashed changes
 
 ```{r}
 
@@ -235,7 +251,22 @@ Exports_clean <- Exports_raw %>%
 head(Exports_clean)
 ```
 
+<<<<<<< Updated upstream
 
+=======
+##Custom duties
+```{r}
+#| label : clean_Tarrifs
+
+Tariffs_clean <- Tariffs_raw %>%
+  rename(TIME_PERIOD=observation_date,
+         LEVEL_TARIFFS_Q = B235RC1Q027SBEA) %>%
+  mutate(LOG_TARIFFS_Q = log(LEVEL_TARIFFS_Q),
+         TIME_PERIOD = as.character(TIME_PERIOD))
+
+head(Tariffs_clean)
+```
+>>>>>>> Stashed changes
 
 ### Preliminary Merge
 
@@ -249,13 +280,14 @@ names(REER_clean)
 names(Exports_raw)
 names(Imports_raw)
 names(DSD_PRICE_raw)
+names(Tariffs_clean)
 
 ```
 
 ```{r}
 #| label: preliminary_merge
 
-pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean) %>%
+pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean, TPU_index_clean, Tariffs_clean) %>%
   reduce(inner_join, by = "TIME_PERIOD")
 
 glimpse(pre_merge)
