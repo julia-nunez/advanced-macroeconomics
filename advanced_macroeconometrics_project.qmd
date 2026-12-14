@@ -153,8 +153,7 @@ head(REER_clean)
 
 #note: originally the data was only available at the monthly level, in order to match the frequency I have computed the mean of each quarter, (Q1=01,02,03, etc...). Then, transformed the data into log as indicated in Boer and Rieth Working Paper. 
 
-
-
+# I have transformed the data into log
 
 ```
 
