@@ -374,12 +374,12 @@ GLP method
 priors sous forme de dummies observations, on allonge les données
 ```{r}
 #we start by constructing Y and X (lags and an intercept)
-vars <- c("gdp", "exports", "imports", "cpi", "neer", "duties", "tpu")
-Yraw <- 100 * log(as.matrix(df[, vars]))
+#vars <- c("gdp", "exports", "imports", "cpi", "neer", "duties", "tpu")
+#Yraw <- 100 * log(as.matrix(df[, vars]))
 
-d <- build_XY(Yraw, p = 4)
-dim(d$Y)   # 236 x 7
-dim(d$X)   # 236 x 29
+#d <- build_XY(Yraw, p = 4)
+#dim(d$Y)   # 236 x 7
+#dim(d$X)   # 236 x 29
 
 ```
 
