@@ -176,6 +176,13 @@ Imports_clean <- Imports_raw %>%
   select(TIME_PERIOD, LEVEL_IMPORTS_Q, LOG_IMPORTS_Q)
   
 head(Imports_clean)
+### Exports variable
+```{r} 
+Exports_clean <- Exports_raw %>% 
+  select(TIME_PERIOD, OBS_VALUE)%>%
+  rename(LEVEL_EXPORTS = OBS_VALUE)%>%
+  mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS))
+
 ```
 
 ### Preliminary Merge
