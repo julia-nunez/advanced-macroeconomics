@@ -171,34 +171,53 @@ TPU_index_clean <- TPU_index_raw %>%
 glimpse(TPU_index_clean)
 ```
 
+
 ### Imports 
+
 Imports transformation in log
 ```{r}
+
+#| label: clean_Imports
+
 Imports_clean <- Imports_raw %>%
-  mutate(LOG_IMPORTS_Q = log(as.numeric(OBS_VALUE))) %>%
-  rename(LEVEL_IMPORTS_Q = OBS_VALUE) %>%
+  mutate(
+    LEVEL_IMPORTS_Q = parse_number(as.character(OBS_VALUE)),
+    LOG_IMPORTS_Q = log(LEVEL_IMPORTS_Q)
+  ) %>%
   select(TIME_PERIOD, LEVEL_IMPORTS_Q, LOG_IMPORTS_Q)
   
 head(Imports_clean)
 
+
 ```
 
+
 ### CPI
+
+CPI is already in percentage per annumm. There is no need of any log-transformation 
+
 ```{r}
+
+#| label: clean_CPI
+
 CPI_clean <- DSD_PRICE_raw %>%
   select(TIME_PERIOD, OBS_VALUE)%>%
-  rename(LEVEL_CPI = OBS_VALUE)%>%
-  mutate(LOG_CPI_Q = log(as.numeric(LEVEL_CPI)))
+  mutate(PERCENTAGE_CPI_Q = parse_number(as.character(OBS_VALUE)),)
   
+  
+head(CPI_clean)
 ```
 
 ### Exports variable
 ```{r} 
+#| label: clean_Exports
+
 Exports_clean <- Exports_raw %>% 
   select(TIME_PERIOD, OBS_VALUE)%>%
   rename(LEVEL_EXPORTS = OBS_VALUE)%>%
   mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS))
 
+head(Exports_clean)
 ```
 
 ### Preliminary Merge
@@ -219,7 +238,7 @@ names(DSD_PRICE_raw)
 ```{r}
 #| label: preliminary_merge
 
-pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw) |>
+pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean) %>%
   reduce(inner_join, by = "TIME_PERIOD")
 
 glimpse(pre_merge)
