@@ -171,6 +171,18 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+### Imports 
+Imports transformation in log
+```{r}
+Imports_clean <- Imports_raw %>%
+  mutate(LOG_IMPORTS_Q = log(as.numeric(OBS_VALUE))) %>%
+  rename(LEVEL_IMPORTS_Q = OBS_VALUE) %>%
+  select(TIME_PERIOD, LEVEL_IMPORTS_Q, LOG_IMPORTS_Q)
+  
+head(Imports_clean)
+
+```
+
 ### Exports variable
 ```{r} 
 Exports_clean <- Exports_raw %>% 
