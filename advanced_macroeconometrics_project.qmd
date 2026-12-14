@@ -171,6 +171,7 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+<<<<<<< Updated upstream
 ### Imports 
 Imports transformation in log
 ```{r}
@@ -182,6 +183,9 @@ Imports_clean <- Imports_raw %>%
 head(Imports_clean)
 
 ```
+=======
+
+>>>>>>> Stashed changes
 
 ### Exports variable
 ```{r} 
