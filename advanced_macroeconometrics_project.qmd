@@ -3,7 +3,7 @@ title: "Paper Replication - The Macroeconomic Consequences of Import Tariffs and
 subtitle: "Advanced Macroeconometrics"
 author:
   - "Julia Nunez"
-  - "Paola Galvez"
+  - "Paola Galvez Hernandez"
   - "Thea Bartoletti"
 date: today
 execute:
@@ -55,6 +55,12 @@ library(readr)
 The following databases are needed:
 
 - [Nominal Effective Exchange Rate](https://www.bruegel.org/publications/datasets/real-effective-exchange-rates-for-178-countries-a-new-database)
+- [Gross Domestic Product](https://fred.stlouisfed.org/series/GDP)
+- [Consumer Price Index - Total CPI](https://data-explorer.oecd.org/vis?lc=en&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_PRICES%40DF_PRICES_ALL&df%5Bag%5D=OECD.SDD.TPS&dq=.M.N.CPI.PA._T.N.GY&lom=LASTNPERIODS&lo=13&to%5BTIME_PERIOD%5D=false)
+- [Good imports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
+- [Good exports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
+- [Trade Policy Uncertainty](https://www.policyuncertainty.com/trade_cimpr.html) 
+-[Custom duties](https://fred.stlouisfed.org/series/B235RC1Q027SBEA)
 
 ```{r}
 #| label: raw_databases
@@ -88,6 +94,11 @@ GDP_raw <- read_delim(
   here("data", "raw", "GDP.csv"),
   delim = ";", show_col_types = FALSE
 )
+
+Tariffs_raw <- read_csv(
+  here("data", "raw", "B235RC1Q027SBEA.csv"),
+  show_col_types = FALSE
+)
 ```
 
 ```{r}
@@ -99,6 +110,7 @@ head(GDP_raw)
 head(Imports_raw)
 head(REER_raw)
 head(TPU_index_raw)
+head(Tariffs_raw)
 ```
 
 ## Database Treatment
@@ -145,8 +157,8 @@ REER_clean <- REER_raw %>%
     .keep = "unused") %>% # sub() pattern matching and replacement
   select(TIME_PERIOD, NEER_51_US) %>%
   group_by(TIME_PERIOD)%>%
-  summarise(NEER_51_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
-  mutate(LOG_NEER_51_Q = log(NEER_51_Q)) 
+  summarise(LEVEL_NEER_51_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
+  mutate(LOG_NEER_51_Q = log(LEVEL_NEER_51_Q)) 
 
 glimpse(REER_clean)
 head(REER_clean)
@@ -165,16 +177,19 @@ head(REER_clean)
 head(TPU_index_raw)
 
 TPU_index_clean <- TPU_index_raw %>%
-  mutate("TIME_PERIOD" = sub("Q", "-Q", `DATEQ`))%>%
-  select(-(DATEQ))
+  mutate("TIME_PERIOD" = sub("Q", "-Q", `DATEQ`),
+         "LEVEL_TPU_Q" = sub("Q", "-Q", `TPUQ`), 
+         "LEVEL_TPU_Q"= parse_number(as.character(LEVEL_TPU_Q)),
+         LOG_TPU_Q = log(LEVEL_TPU_Q))%>%
+  select(-c(DATEQ,TPUQ))
 
 glimpse(TPU_index_clean)
 ```
 
-
-### Imports 
+### Imports
 
 Imports transformation in log
+
 ```{r}
 
 #| label: clean_Imports
@@ -191,10 +206,15 @@ head(Imports_clean)
 
 ```
 
-
 ### CPI
 
-CPI is already in percentage per annumm- growth rate. There is no need of any log-transformation 
+<<<<<<< Updated upstream
+CPI is already in percentage per annumm-growth rate. But still following `Boer and Rieth Working Paper`, all variables must be transform into log-transformation. 
+
+This could be a *good source of Robustness check - no need of any log-transformation*
+=======
+CPI is already in percentage per annumm- growth rate. There is no need of any log-transformation
+>>>>>>> Stashed changes
 
 ```{r}
 
@@ -206,7 +226,8 @@ CPI_clean <- DSD_PRICE_raw %>%
   mutate(
     # Keep digits and the first dot only (e.g., "1.497.696" -> "1.497696", "0.9029346" -> "0.9029346")
     obs_clean = str_replace(as.character(OBS_VALUE), "^(-?\\d+\\.\\d+?)\\..*$", "\\1"),
-    PERCENTAGE_CPI_Q = as.numeric(obs_clean)
+    LEVEL_CPI_Q = as.numeric(obs_clean),
+    LOG_CPI_Q = if_else(LEVEL_CPI_Q > 0, log(LEVEL_CPI_Q), log(abs(LEVEL_CPI_Q)))
   )%>%
   select(-c(obs_clean, OBS_VALUE))
 
@@ -217,9 +238,9 @@ head(CPI_clean)
 #Note: be careful of the parsing of the OBS_VALUE, it is in percentage already 
 ```
 
-
 ### Exports variable
-```{r} 
+
+```{r}
 #| label: clean_Exports
 
 Exports_clean <- Exports_raw %>% 
@@ -229,6 +250,23 @@ Exports_clean <- Exports_raw %>%
 
 head(Exports_clean)
 ```
+
+<<<<<<< Updated upstream
+
+=======
+##Custom duties
+```{r}
+#| label : clean_Tarrifs
+
+Tariffs_clean <- Tariffs_raw %>%
+  rename(TIME_PERIOD=observation_date,
+         LEVEL_TARIFFS_Q = B235RC1Q027SBEA) %>%
+  mutate(LOG_TARIFFS_Q = log(LEVEL_TARIFFS_Q),
+         TIME_PERIOD = as.character(TIME_PERIOD))
+
+head(Tariffs_clean)
+```
+>>>>>>> Stashed changes
 
 ### Preliminary Merge
 
@@ -242,19 +280,61 @@ names(REER_clean)
 names(Exports_raw)
 names(Imports_raw)
 names(DSD_PRICE_raw)
+names(Tariffs_clean)
 
 ```
 
 ```{r}
 #| label: preliminary_merge
 
-pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean) %>%
+pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean, TPU_index_clean, Tariffs_clean) %>%
   reduce(inner_join, by = "TIME_PERIOD")
 
 glimpse(pre_merge)
 head(pre_merge)
 ```
 
+
+### CPI-Deflator 
+
+Using `premerge`, we are going to transform the nominal variables (Exports, Imports,Custom duties) into real variables using the deflator.
+The formula is the following: 
+
+$$
+Real \ variable := ln(\frac{X_t}{P_t}) = ln(X_t) - ln(P_t)
+$$
+, where 
+
+- $X_t$ : nominal variable
+- $P_t$ : CPI
+
+
+
+```{r}
+#| label: deflating_nominal_vars
+
+pre_merge <- pre_merge %>%
+  mutate(REAL_EXPORTS_Q = LOG_EXPORTS_Q - LOG_CPI_Q,
+         REAL_IMPORTS_Q = LOG_IMPORTS_Q - LOG_CPI_Q)
+
+glimpse(pre_merge)
+
+```
+```{r}
+#| label: lag_vars
+ 
+pre_merge <- pre_merge %>%
+  arrange(TIME_PERIOD)
+  mutate(LAG_4_REAL_EXPORTS = dplyr::lag(REAL_EXPORTS_Q, n = 4L),
+         LAG_4_REAL_IMPORTS = dplyr::lag(REAL_IMPORTS_Q, n = 4L),
+         LAG_4_REAL_GDP     = dplyr::lag(LOG_GDP_Q, n = 4L),
+         LAG_4_REAL_CPI     = dplyr::lag(LOG_CPI_Q, n = 4L),
+         LAG_4_REAL_NEER    = dplyr::lag(REAL_EXPORTS_Q, n = 4L),
+         LAG_4_REAL_EXPORTS = dplyr::lag(REAL_EXPORTS_Q, n = 4L)) 
+
+head(pre_merge[LAG_4_REAL_EXPORTS])
+
+```
 # Econometric Methodology
 
 *Specify your econometric model here (Bayesian VAR with theory-consistent and narrative sign restrictions).*
