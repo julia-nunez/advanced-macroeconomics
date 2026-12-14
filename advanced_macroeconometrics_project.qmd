@@ -145,8 +145,8 @@ REER_clean <- REER_raw %>%
     .keep = "unused") %>% # sub() pattern matching and replacement
   select(TIME_PERIOD, NEER_51_US) %>%
   group_by(TIME_PERIOD)%>%
-  summarise(NEER_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
-  mutate(LOG_NEER_Q = log(NEER_Q)) 
+  summarise(NEER_51_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
+  mutate(LOG_NEER_51_Q = log(NEER_51_Q)) 
 
 glimpse(REER_clean)
 head(REER_clean)
@@ -194,18 +194,27 @@ head(Imports_clean)
 
 ### CPI
 
-CPI is already in percentage per annumm. There is no need of any log-transformation 
+CPI is already in percentage per annumm- growth rate. There is no need of any log-transformation 
 
 ```{r}
 
 #| label: clean_CPI
 
+
 CPI_clean <- DSD_PRICE_raw %>%
   select(TIME_PERIOD, OBS_VALUE)%>%
-  mutate(PERCENTAGE_CPI_Q = parse_number(as.character(OBS_VALUE)),)
-  
-  
+  mutate(
+    # Keep digits and the first dot only (e.g., "1.497.696" -> "1.497696", "0.9029346" -> "0.9029346")
+    obs_clean = str_replace(as.character(OBS_VALUE), "^(-?\\d+\\.\\d+?)\\..*$", "\\1"),
+    PERCENTAGE_CPI_Q = as.numeric(obs_clean)
+  )%>%
+  select(-c(obs_clean, OBS_VALUE))
+
+print(CPI_clean$PERCENTAGE_CPI_Q, digits = 10)
+
 head(CPI_clean)
+
+#Note: be careful of the parsing of the OBS_VALUE, it is in percentage already 
 ```
 
 ### Exports variable
@@ -214,8 +223,8 @@ head(CPI_clean)
 
 Exports_clean <- Exports_raw %>% 
   select(TIME_PERIOD, OBS_VALUE)%>%
-  rename(LEVEL_EXPORTS = OBS_VALUE)%>%
-  mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS))
+  rename(LEVEL_EXPORTS_Q = OBS_VALUE)%>%
+  mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS_Q))
 
 head(Exports_clean)
 ```
