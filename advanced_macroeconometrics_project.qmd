@@ -179,6 +179,14 @@ head(Imports_clean)
 
 ```
 
+### CPI
+```{r}
+CPI_clean <- DSD_PRICE_raw %>%
+  select(TIME_PERIOD, OBS_VALUE)%>%
+  rename(LEVEL_CPI = OBS_VALUE)%>%
+  mutate(LOG_CPI_Q = log(as.numeric(LEVEL_CPI)))
+  
+```
 ### Exports variable
 ```{r} 
 Exports_clean <- Exports_raw %>% 
