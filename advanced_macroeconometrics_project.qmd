@@ -3,7 +3,7 @@ title: "Paper Replication - The Macroeconomic Consequences of Import Tariffs and
 subtitle: "Advanced Macroeconometrics"
 author:
   - "Julia"
-  - "Paola"
+  - "Paola Galvez"
   - "Thea Bartoletti"
 date: today
 execute:
