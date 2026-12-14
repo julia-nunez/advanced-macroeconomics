@@ -262,8 +262,24 @@ head(pre_merge)
 $$
 y_t = c + A_1 y_{t-1} + \dots + A_p y_{t-p} + u_t, \qquad u_t \sim \mathcal{N}(0, \Sigma)
 $$
+### Minnesota priors
+GLP method
+priors sous forme de dummies observations, on allonge les données
+```{r}
+#we start by constructing Y and X (lags and an intercept)
+vars <- c("gdp", "exports", "imports", "cpi", "neer", "duties", "tpu")
+Yraw <- 100 * log(as.matrix(df[, vars]))
+
+d <- build_XY(Yraw, p = 4)
+dim(d$Y)   # 236 x 7
+dim(d$X)   # 236 x 29
+
+```
 
 # Empirical Results
+```{r}
+
+```
 
 *Present estimation outputs, diagnostic tests (unit root tests, lag selection, residual checks), impulse response functions, or forecast evaluations.*
 
