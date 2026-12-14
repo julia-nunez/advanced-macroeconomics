@@ -4,7 +4,7 @@ subtitle: "Advanced Macroeconometrics"
 author:
   - "Julia"
   - "Paola"
-  - "Thea"
+  - "Thea Bartoletti"
 date: today
 execute:
   eval: true
