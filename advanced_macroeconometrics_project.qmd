@@ -105,6 +105,8 @@ head(TPU_index_raw)
 
 The databases `DSD_PRICE_raw`, `Exports_raw`, and `Imports_raw` share the same headers. Hence, the merge is direct. Meanwhile, `GDP_raw`, `REER_raw`, and `TPU_index_raw` need renaming and data selection.
 
+All variables needs to be transform into log, as well, as to transform the observation value into the name of the final variable. Example : In `Exports_raw`, the obs.value variable contains the observed value in level, but we want to transform it into log(obs.value) and then, rename it into log(exports).
+
 ### GDP
 
 ```{r}
@@ -115,11 +117,13 @@ head(GDP_raw)
 # GDP_raw needs renaming and date transformation, from DD/MM/YYYY to YYYY-Q.
 # For this, we use lubridate.
 GDP_clean <- GDP_raw %>%
-  mutate(
-    d = dmy(observation_date),
-    TIME_PERIOD = paste0(year(d), "-Q", lubridate::quarter(d))
+    mutate(d = dmy(observation_date),
+    TIME_PERIOD = paste0(year(d), "-Q", quarter(d)),
+    LEVEL_GDP_Q = parse_number(.data[["GDP (billions of dollars)"]]),
+    LOG_GDP_Q = log(LEVEL_GDP_Q),
+    .keep = "unused"
   ) %>%
-  select(-d)
+  select(-(d))
 
 glimpse(GDP_clean)
 ```
@@ -141,7 +145,7 @@ REER_clean <- REER_raw %>%
     .keep = "unused") %>% # sub() pattern matching and replacement
   select(TIME_PERIOD, NEER_51_US) %>%
   group_by(TIME_PERIOD)%>%
-  summarise(NEER_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>%. 
+  summarise(NEER_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
   mutate(LOG_NEER_Q = log(NEER_Q)) 
 
 glimpse(REER_clean)
@@ -153,7 +157,6 @@ head(REER_clean)
 
 
 ```
-
 
 ### Trade Policy Uncertainty Index (TPU)
 
@@ -168,9 +171,10 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+
 ### Preliminary Merge
 
-```{r} 
+```{r}
 #| label: preview_names_databases
 
 #All databases share "TIME_PERIOD" and the unit multiplier is billions (GDP,Exports, Imports)
@@ -183,7 +187,7 @@ names(DSD_PRICE_raw)
 
 ```
 
-```{r} 
+```{r}
 #| label: preliminary_merge
 
 pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw) |>
@@ -192,6 +196,7 @@ pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw
 glimpse(pre_merge)
 head(pre_merge)
 ```
+
 # Econometric Methodology
 
 *Specify your econometric model here (Bayesian VAR with theory-consistent and narrative sign restrictions).*
