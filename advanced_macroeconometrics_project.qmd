@@ -314,8 +314,8 @@ pre_merge <- pre_merge %>%
 glimpse(pre_merge)
 
 ```
-#### Lag computation
 
+#### Lag computation
 
 ```{r}
 #| label: lag_vars
@@ -338,7 +338,7 @@ lag_fns <- setNames(
   as.character(1:4)
 )
 
-macro_df <- pre_merge |>
+macro_df_raw <- pre_merge |>
   select(-matches("^LAG_[1-4]_")) |>
   arrange(TIME_PERIOD) |>
   mutate(
@@ -362,6 +362,7 @@ glimpse(macro_df)
 
 
 ```
+
 # Econometric Methodology
 
 *Specify your econometric model here (Bayesian VAR with theory-consistent and narrative sign restrictions).*
