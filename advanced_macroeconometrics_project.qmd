@@ -141,7 +141,7 @@ REER_clean <- REER_raw %>%
     .keep = "unused") %>% # sub() pattern matching and replacement
   select(TIME_PERIOD, NEER_51_US) %>%
   group_by(TIME_PERIOD)%>%
-  summarise(NEER_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>%. 
+  summarise(NEER_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
   mutate(LOG_NEER_Q = log(NEER_Q)) 
 
 glimpse(REER_clean)
@@ -168,6 +168,15 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+### Exports variable
+```{r} 
+Exports_clean <- Exports_raw %>% 
+  select(TIME_PERIOD, OBS_VALUE)%>%
+  rename(LEVEL_EXPORTS = OBS_VALUE)%>%
+  mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS))
+
+```
+
 ### Preliminary Merge
 
 ```{r} 
@@ -192,6 +201,8 @@ pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw
 glimpse(pre_merge)
 head(pre_merge)
 ```
+
+
 # Econometric Methodology
 
 *Specify your econometric model here (Bayesian VAR with theory-consistent and narrative sign restrictions).*
