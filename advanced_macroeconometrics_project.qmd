@@ -2,7 +2,7 @@
 title: "Paper Replication - The Macroeconomic Consequences of Import Tariffs and Trade Policy Uncertainty"
 subtitle: "Advanced Macroeconometrics"
 author:
-  - "Julia"
+  - "Julia Nunez"
   - "Paola Galvez"
   - "Thea Bartoletti"
 date: today
