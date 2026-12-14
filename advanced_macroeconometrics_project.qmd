@@ -154,7 +154,6 @@ head(REER_clean)
 
 ```
 
-
 ### Trade Policy Uncertainty Index (TPU)
 
 ```{r}
@@ -168,6 +167,15 @@ TPU_index_clean <- TPU_index_raw %>%
 
 glimpse(TPU_index_clean)
 ```
+### Imports 
+Imports transformation in log
+```{r}
+Imports_clean <- Imports_raw %>%
+  mutate(LOG_IMPORTS_Q = log(as.numeric(OBS_VALUE))) %>%
+  rename(LEVEL_IMPORTS_Q = OBS_VALUE) %>%
+  select(TIME_PERIOD, LEVEL_IMPORTS_Q, LOG_IMPORTS_Q)
+  
+head(Imports_clean)
 ### Exports variable
 ```{r} 
 Exports_clean <- Exports_raw %>% 
@@ -179,7 +187,7 @@ Exports_clean <- Exports_raw %>%
 
 ### Preliminary Merge
 
-```{r} 
+```{r}
 #| label: preview_names_databases
 
 #All databases share "TIME_PERIOD" and the unit multiplier is billions (GDP,Exports, Imports)
@@ -192,7 +200,7 @@ names(DSD_PRICE_raw)
 
 ```
 
-```{r} 
+```{r}
 #| label: preliminary_merge
 
 pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw) |>
@@ -201,7 +209,6 @@ pre_merge <- list(Imports_raw, Exports_raw, GDP_clean, REER_clean, DSD_PRICE_raw
 glimpse(pre_merge)
 head(pre_merge)
 ```
-
 
 # Econometric Methodology
 
