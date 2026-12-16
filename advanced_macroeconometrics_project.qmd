@@ -324,13 +324,13 @@ library(dplyr)
 
 #Because we are using the lag from dyplyr we need to recall the library to avoid any problem
 lag_map <- c(
+  LOG_GDP_Q      = "LAG_%d_REAL_GDP",
   REAL_EXPORTS_Q = "LAG_%d_REAL_EXPORTS",
   REAL_IMPORTS_Q = "LAG_%d_REAL_IMPORTS",
-  LOG_GDP_Q      = "LAG_%d_REAL_GDP",
   LOG_CPI_Q      = "LAG_%d_REAL_CPI",
   LOG_NEER_51_Q  = "LAG_%d_REAL_NEER",
-  LOG_TPU_Q      = "LAG_%d_REAL_TPU",
-  REAL_TARIFFS_Q = "LAG_%d_REAL_TARIFF"
+  REAL_TARIFFS_Q = "LAG_%d_REAL_TARIFF",
+  LOG_TPU_Q      = "LAG_%d_REAL_TPU"
 )
 
 lag_fns <- setNames(
@@ -370,8 +370,35 @@ glimpse(macro_df)
 $$
 y_t = c + A_1 y_{t-1} + \dots + A_p y_{t-p} + u_t, \qquad u_t \sim \mathcal{N}(0, \Sigma)
 $$
+### Minnesota priors
+GLP method
+priors sous forme de dummies observations, on allonge les données
+```{r}
+#we start by selecting only the relevant variables, to construct Y and X
+macro_df_clean <- macro_df %>%
+  select(1, 7, 17,18, 11,9, 19, 14,
+         starts_with("LAG_1_"),
+         starts_with("LAG_2_"),
+         starts_with("LAG_3_"),
+         starts_with("LAG_4_")) %>%
+  mutate(const = 1)
+
+Yraw <- as.matrix(macro_df_clean[, 2:8])
+
+# Échantillon d'estimation : on enlève les 4 premiers trimestres (retards NA)
+macro_est <- macro_df_clean %>% na.omit()
+
+Y <- as.matrix(macro_est[, 2:8])     # 236 x 7, sans la date
+X <- as.matrix(macro_est[, 9:37])    # 236 x 29 : 28 retards + const en dernier
+dim(Y); dim(X)        # doit donner 236 x 7 et 236 x 29
+colnames(Y)
+colnames(X)
+```
 
 # Empirical Results
+```{r}
+
+```
 
 *Present estimation outputs, diagnostic tests (unit root tests, lag selection, residual checks), impulse response functions, or forecast evaluations.*
 
