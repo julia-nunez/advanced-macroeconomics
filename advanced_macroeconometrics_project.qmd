@@ -420,10 +420,14 @@ ybar0 <- colMeans(Yraw[1:p, ])        #mean of the first 4 quarters, initial lev
 #there 3 priors to estimate in the paper
 
 # (a) Minnesota prior
-Yd1 <- rbind(diag(sigma) / lambda,                 # retard 1 : Y_d = X_d -> coefficient 1
-             matrix(0, n * (p - 1), n))            # retards 2 à 4 : Y_d = 0 -> coefficient 0
-Xd1 <- cbind(kronecker(diag(1:p), diag(sigma)) / lambda,   # facteur l sur le retard l
-             0)                                             # 0 dans la colonne constante
+Yd1 <- rbind(diag(sigma) / lambda,                 
+             matrix(0, n * (p - 1), n))            
+Xd1 <- cbind(kronecker(diag(1:p), diag(sigma)) / lambda,   
+             0)
+#for Yd1, only zeros, only some values in the covariance matrix, for the first lag of each variable
+#for Xd1, 
+
+#j"ai pas encore relu la suite du code
 
 # (b) Prior sur Sigma : 7 lignes, X = 0
 Yd2 <- diag(sigma)
