@@ -55,7 +55,7 @@ library(readr)
 The following databases are needed:
 
 - [Nominal Effective Exchange Rate](https://www.bruegel.org/publications/datasets/real-effective-exchange-rates-for-178-countries-a-new-database)
-- [Gross Domestic Product](https://fred.stlouisfed.org/series/GDP)
+- [Real Gross Domestic Product](https://fred.stlouisfed.org/series/gdpc1)
 - [Consumer Price Index - Total CPI](https://data-explorer.oecd.org/vis?lc=en&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_PRICES%40DF_PRICES_ALL&df%5Bag%5D=OECD.SDD.TPS&dq=.M.N.CPI.PA._T.N.GY&lom=LASTNPERIODS&lo=13&to%5BTIME_PERIOD%5D=false)
 - [Good imports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
 - [Good exports](https://data-explorer.oecd.org/vis?lc=fr&df%5Bds%5D=dsDisseminateFinalDMZ&df%5Bid%5D=DSD_IMTS%40DF_IMTS&df%5Bag%5D=OECD.SDD.TPS&dq=....M.USD_EXC.Y.&lom=LASTNPERIODS&lo=5&to%5BTIME_PERIOD%5D=false)
@@ -91,7 +91,7 @@ Imports_raw <- read_delim(
 )
 
 GDP_raw <- read_delim(
-  here("data", "raw", "GDP.csv"),
+  here("data", "raw", "GDPC1.csv"),
   delim = ";", show_col_types = FALSE
 )
 
@@ -131,7 +131,7 @@ head(GDP_raw)
 GDP_clean <- GDP_raw %>%
     mutate(d = dmy(observation_date),
     TIME_PERIOD = paste0(year(d), "-Q", quarter(d)),
-    LEVEL_GDP_Q = parse_number(.data[["GDP (billions of dollars)"]]),
+    LEVEL_GDP_Q = parse_number(.data[["GDPC1"]]),
     LOG_GDP_Q = log(LEVEL_GDP_Q),
     .keep = "unused"
   ) %>%
