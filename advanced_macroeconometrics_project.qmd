@@ -419,29 +419,31 @@ n <- ncol(Y)  #number of variables
 p <- 4 #number of lags
 k <- n * p + 1 #number of colums in X (7 variables, 4 lags and 1 intercept)
 
-lambda <- 0.2; mu <- 1; delta <- 1   #hyper priors, arbitrary values
+lambda <- 0.2; mu <- 1; delta <- 2   #hyper priors, arbitrary values
 
 ybar0 <- colMeans(Yraw[1:p, ])        #mean of the first 4 quarters, initial level of each variable
 
 #there 3 priors to estimate in the paper
 
-# (a) Minnesota prior
+# (a) BLOCK 1 : Minnesota prior
 Yd1 <- rbind(diag(sigma) / lambda,                 
              matrix(0, n * (p - 1), n))            
-Xd1 <- cbind(kronecker(diag(1:p), dig(sigma)) / lambda,   
+Xd1 <- cbind(kronecker(diag(1:p), diag(sigma)) / lambda,   
              0)
 #for Yd1, only zeros, only some values in the matrix, for the first lag of each variable
 #for Xd1, 
 
-# (b) We also need a prior on the covariance matrix, we add variance to the fake data? we add noise
+# (b) BLOCK 2 : We also need a prior on the covariance matrix, we add variance to the fake data? we add noise
 Yd2 <- diag(sigma)
 Xd2 <- matrix(0, n, k)
 
-# (c) Diffuse prior on the intercept
+# (c) BLOCK 3 :Diffuse prior on the intercept
 Yd3 <- matrix(0, 1, n)
 Xd3 <- matrix(c(rep(0, n * p), 1e-4), 1, k)
 
-# (d) Sum-of-coefficients : 7 lignes
+#OTHER PRIORS 
+
+# (d) Sum-of-coefficients : another prior,
 Yd4 <- diag(ybar0) / mu
 Xd4 <- cbind(kronecker(matrix(1, 1, p), diag(ybar0)) / mu, 0)
 
@@ -454,7 +456,9 @@ Yd <- rbind(Yd1, Yd2, Yd3, Yd4, Yd5)
 Xd <- rbind(Xd1, Xd2, Xd3, Xd4, Xd5)
 dim(Yd); dim(Xd)   # 44 x 7 et 44 x 29
 ```
-
+Alternative method for the prior
+```{r}
+```
 # Empirical Results
 
 ```{r}
