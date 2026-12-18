@@ -80,9 +80,8 @@ Exports_raw <- read_csv(
   show_col_types = FALSE
 )
 
-DSD_PRICE_raw <- read_delim(
-  here("data", "raw", "OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,,filtered,2026-12-07 16-49-49.csv"),
-  delim = ";", show_col_types = FALSE
+DSD_PRICE_raw <- read_csv(
+  here("data", "raw", "OECD.SDD.TPS,DSD_G20_PRICES@DF_G20_PRICES,,filtered,2026-12-18 13-53-18.csv"), show_col_types = FALSE
 )
 
 Imports_raw <- read_delim(
@@ -197,6 +196,7 @@ Imports transformation in log
 #| label: clean_Imports
 
 Imports_clean <- Imports_raw %>%
+  dplyr::arrange("TIME_PERIOD") %>%
   mutate(
     LEVEL_IMPORTS_Q = parse_number(as.character(OBS_VALUE)),
     LOG_IMPORTS_Q = log(LEVEL_IMPORTS_Q)
@@ -219,18 +219,21 @@ This could be a *good source of Robustness check - no need of any log-transforma
 #| label: clean_CPI
 
 
+#CPI_clean <- DSD_PRICE_raw %>%
+  #select(TIME_PERIOD, OBS_VALUE)%>%
+  #mutate(
+    # Keep digits and the first dot only (e.g., "1.497.696" -> "1.497696", "0.9029346" -> "0.9029346")
+    #obs_clean = str_replace(as.character(OBS_VALUE), "^(-?\\d+\\.\\d+?)\\..*$", "\\1"),
+    #LOG_CPI_Q = as.numeric(obs_clean),
+    #LEVEL_CPI_Q = if_else(LOG_CPI_Q > 0, exp(LOG_CPI_Q), exp(abs(LOG_CPI_Q)))
+  #)%>%
+  #select(-c(obs_clean, OBS_VALUE))
+
+#print(CPI_clean$LOG_CPI_Q, digits = 10)
 CPI_clean <- DSD_PRICE_raw %>%
   select(TIME_PERIOD, OBS_VALUE)%>%
-  mutate(
-    # Keep digits and the first dot only (e.g., "1.497.696" -> "1.497696", "0.9029346" -> "0.9029346")
-    obs_clean = str_replace(as.character(OBS_VALUE), "^(-?\\d+\\.\\d+?)\\..*$", "\\1"),
-    LOG_CPI_Q = as.numeric(obs_clean),
-    LEVEL_CPI_Q = if_else(LOG_CPI_Q > 0, exp(LOG_CPI_Q), exp(abs(LOG_CPI_Q)))
-  )%>%
-  select(-c(obs_clean, OBS_VALUE))
-
-print(CPI_clean$LOG_CPI_Q, digits = 10)
-
+  rename(LEVEL_CPI_Q = OBS_VALUE)%>%
+  mutate(LOG_CPI_Q = log(LEVEL_CPI_Q))
 head(CPI_clean)
 
 #Note: be careful of the parsing of the OBS_VALUE, it is in percentage already 
@@ -241,7 +244,8 @@ head(CPI_clean)
 ```{r}
 #| label: clean_Exports
 
-Exports_clean <- Exports_raw %>% 
+Exports_clean <- Exports_raw %>%
+  arrange("TIME_PERIOD") %>%
   select(TIME_PERIOD, OBS_VALUE)%>%
   rename(LEVEL_EXPORTS_Q = OBS_VALUE)%>%
   mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS_Q))
