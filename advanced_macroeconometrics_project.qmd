@@ -385,7 +385,6 @@ macro_df_clean <- macro_df %>%
 
 Yraw <- as.matrix(macro_df_clean[, 2:8])
 
-# Échantillon d'estimation : on enlève les 4 premiers trimestres (retards NA)
 macro_est <- macro_df_clean %>% na.omit()
 
 Y <- as.matrix(macro_est[, 2:8])     # 236 x 7, sans la date
@@ -393,6 +392,61 @@ X <- as.matrix(macro_est[, 9:37])    # 236 x 29 : 28 retards + const en dernier
 dim(Y); dim(X)        # doit donner 236 x 7 et 236 x 29
 colnames(Y)
 colnames(X)
+```
+We then estimate an univariate AR with 4 lags for each of our 7 variables, sigma is the SD of the residuals, which will later be used to calibrate the variance of the prior. It measures the typical size of each variable's schocks.correction d'échelle in french.##ERROR IN THE SIGMAS i just continued the code, so we can use it once we corrected the CPI etc
+```{r}
+n <- ncol(Y)
+p <-4
+sigma <- numeric(n) #empty vector
+for (j in 1:n){
+  cols_j <-(0:(p - 1)) * n + j
+  ar_j <- lm(Y[, j] ~ X[, cols_j])
+  sigma[j] <- summary(ar_j)$sigma
+}
+round(sigma,3)
+```
+The prior is translated in fake data, which we will add onto our dataframe.
+We build rows for given values of our hyper parameters (λ, μ, δ), according to their hyper priors from the GLP method
+
+```{r}
+n <- ncol(Y)  #number of variables 
+p <- 4 #number of lags
+k <- n * p + 1 #number of colums in X (7 variables, 4 lags and 1 intercept)
+
+lambda <- 0.2; mu <- 1; delta <- 1   #hyper priors, arbitrary values
+
+ybar0 <- colMeans(Yraw[1:p, ])        #mean of the first 4 quarters, initial level of each variable
+
+#there 3 priors to estimate in the paper
+
+# (a) Minnesota prior
+Yd1 <- rbind(diag(sigma) / lambda,                 
+             matrix(0, n * (p - 1), n))            
+Xd1 <- cbind(kronecker(diag(1:p), dig(sigma)) / lambda,   
+             0)
+#for Yd1, only zeros, only some values in the matrix, for the first lag of each variable
+#for Xd1, 
+
+# (b) We also need a prior on the covariance matrix, we add variance to the fake data? we add noise
+Yd2 <- diag(sigma)
+Xd2 <- matrix(0, n, k)
+
+# (c) Diffuse prior on the intercept
+Yd3 <- matrix(0, 1, n)
+Xd3 <- matrix(c(rep(0, n * p), 1e-4), 1, k)
+
+# (d) Sum-of-coefficients : 7 lignes
+Yd4 <- diag(ybar0) / mu
+Xd4 <- cbind(kronecker(matrix(1, 1, p), diag(ybar0)) / mu, 0)
+
+# (e) Dummy initial observation : 1 ligne
+Yd5 <- matrix(ybar0, 1, n) / delta
+Xd5 <- matrix(c(rep(ybar0, p), 1), 1, k) / delta
+
+# On empile tout
+Yd <- rbind(Yd1, Yd2, Yd3, Yd4, Yd5)
+Xd <- rbind(Xd1, Xd2, Xd3, Xd4, Xd5)
+dim(Yd); dim(Xd)   # 44 x 7 et 44 x 29
 ```
 
 # Empirical Results
