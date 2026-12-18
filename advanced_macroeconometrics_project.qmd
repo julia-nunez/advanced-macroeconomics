@@ -119,6 +119,8 @@ The databases `DSD_PRICE_raw`, `Exports_raw`, and `Imports_raw` share the same h
 
 All variables needs to be transform into log, as well, as to transform the observation value into the name of the final variable. Example : In `Exports_raw`, the obs.value variable contains the observed value in level, but we want to transform it into log(obs.value) and then, rename it into log(exports).
 
+`Boer and Rieth Working Paper`, all variables must be transform into log-transformation.
+
 ### GDP
 
 ```{r}
@@ -208,11 +210,9 @@ head(Imports_clean)
 
 ### CPI
 
-CPI is already in percentage per annumm-growth rate. But still following `Boer and Rieth Working Paper`, all variables must be transform into log-transformation.
+CPI is already in percentage per annumm-growth rate. In this case, there is no need to log-transform the variable. In our case, to recover the raw index, let's transform it back using the exp(x)
 
 This could be a *good source of Robustness check - no need of any log-transformation*
-
-CPI is already in percentage per annumm- growth rate. There is no need of any log-transformation
 
 ```{r}
 
@@ -224,12 +224,12 @@ CPI_clean <- DSD_PRICE_raw %>%
   mutate(
     # Keep digits and the first dot only (e.g., "1.497.696" -> "1.497696", "0.9029346" -> "0.9029346")
     obs_clean = str_replace(as.character(OBS_VALUE), "^(-?\\d+\\.\\d+?)\\..*$", "\\1"),
-    LEVEL_CPI_Q = as.numeric(obs_clean),
-    LOG_CPI_Q = if_else(LEVEL_CPI_Q > 0, log(LEVEL_CPI_Q), log(abs(LEVEL_CPI_Q)))
+    LOG_CPI_Q = as.numeric(obs_clean),
+    LEVEL_CPI_Q = if_else(LOG_CPI_Q > 0, exp(LOG_CPI_Q), exp(abs(LOG_CPI_Q)))
   )%>%
   select(-c(obs_clean, OBS_VALUE))
 
-print(CPI_clean$PERCENTAGE_CPI_Q, digits = 10)
+print(CPI_clean$LOG_CPI_Q, digits = 10)
 
 head(CPI_clean)
 
@@ -357,7 +357,7 @@ macro_df_raw <- pre_merge |>
   )
 
 
-glimpse(macro_df)
+glimpse(macro_df_raw)
 
 
 
@@ -369,13 +369,17 @@ glimpse(macro_df)
 
 $$
 y_t = c + A_1 y_{t-1} + \dots + A_p y_{t-p} + u_t, \qquad u_t \sim \mathcal{N}(0, \Sigma)
-$$
-### Minnesota priors
-GLP method
-priors sous forme de dummies observations, on allonge les données
+$$ 
+
+### Minnesota priors 
+
+GLP method priors under dummies observations, we add the "dummy"data to first columns 
+
+#### dummy variables
+
 ```{r}
 #we start by selecting only the relevant variables, to construct Y and X
-macro_df_clean <- macro_df %>%
+macro_df_clean <- macro_df_raw %>%
   select(1, 7, 17,18, 11,9, 19, 14,
          starts_with("LAG_1_"),
          starts_with("LAG_2_"),
@@ -393,7 +397,9 @@ dim(Y); dim(X)        # doit donner 236 x 7 et 236 x 29
 colnames(Y)
 colnames(X)
 ```
+
 We then estimate an univariate AR with 4 lags for each of our 7 variables, sigma is the SD of the residuals, which will later be used to calibrate the variance of the prior. It measures the typical size of each variable's schocks.correction d'échelle in french.##ERROR IN THE SIGMAS i just continued the code, so we can use it once we corrected the CPI etc
+
 ```{r}
 n <- ncol(Y)
 p <-4
@@ -405,8 +411,8 @@ for (j in 1:n){
 }
 round(sigma,3)
 ```
-The prior is translated in fake data, which we will add onto our dataframe.
-We build rows for given values of our hyper parameters (λ, μ, δ), according to their hyper priors from the GLP method
+
+The prior is translated in fake data, which we will add onto our dataframe. We build rows for given values of our hyper parameters (λ, μ, δ), according to their hyper priors from the GLP method
 
 ```{r}
 n <- ncol(Y)  #number of variables 
@@ -450,6 +456,7 @@ dim(Yd); dim(Xd)   # 44 x 7 et 44 x 29
 ```
 
 # Empirical Results
+
 ```{r}
 
 ```
