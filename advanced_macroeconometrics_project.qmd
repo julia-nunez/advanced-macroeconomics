@@ -86,12 +86,18 @@ DSD_PRICE_raw <- read_csv(
 
 Imports_raw <- read_delim(
   here("data", "raw", "OECD.SDD.TPS,DSD_IMTS@DF_IMTS,,filtered,2026-12-07 17-00-30.csv"),
-  delim = ";", show_col_types = FALSE
+  delim = ";",
+  # FIX: Force OBS_VALUE to character so European-locale dot-grouped numbers are not misparsed on import.
+  col_types = cols(.default = col_guess(), OBS_VALUE = col_character()),
+  show_col_types = FALSE
 )
 
 GDP_raw <- read_delim(
   here("data", "raw", "GDPC1.csv"),
-  delim = ";", show_col_types = FALSE
+  delim = ";",
+  # FIX: Force GDPC1 to character because values like "3.517.181" have two dots from European-locale export.
+  col_types = cols(.default = col_guess(), GDPC1 = col_character()),
+  show_col_types = FALSE
 )
 
 Tariffs_raw <- read_csv(
@@ -130,13 +136,22 @@ head(GDP_raw)
 # GDP_raw needs renaming and date transformation, from DD/MM/YYYY to YYYY-Q.
 # For this, we use lubridate.
 GDP_clean <- GDP_raw %>%
-    mutate(d = dmy(observation_date),
-    TIME_PERIOD = paste0(year(d), "-Q", quarter(d)),
-    LEVEL_GDP_Q = parse_number(.data[["GDPC1"]]),
+  mutate(
+    d = dmy(observation_date),
+    # FIX: Qualify lubridate::year/quarter because data.table masks both functions after library(data.table).
+    TIME_PERIOD = paste0(lubridate::year(d), "-Q", lubridate::quarter(d)),
+    # FIX: parse_number() stopped at the second dot ("3.517.181" -> 3.517, 1000x too small and truncated).
+    # Strip the thousands-separator dot when formatted as X.XXX.XXX (leaving standard X.XXX values unchanged).
+    LEVEL_GDP_Q = as.numeric(str_replace(as.character(.data[["GDPC1"]]), "^(\\d+)\\.(\\d{3}\\.\\d{3})$", "\\1\\2")),
     LOG_GDP_Q = log(LEVEL_GDP_Q),
     .keep = "unused"
   ) %>%
-  select(-(d))
+  select(-(d)) %>%
+  # FIX: Ensure chronological order across all cleaned tables.
+  arrange(TIME_PERIOD)
+
+# FIX: Verify GDP parsed cleanly with no NAs.
+stopifnot(!anyNA(GDP_clean$LEVEL_GDP_Q))
 
 glimpse(GDP_clean)
 ```
@@ -154,11 +169,20 @@ head(REER_raw)
 REER_clean <- REER_raw %>% 
   mutate(
     q_date = floor_date(ym(sub("M", "-", `Updated: 19 November 2026`)), "quarter"),
-    TIME_PERIOD = paste0(year(q_date), "-Q", quarter(q_date)),
+    # FIX: Qualify lubridate::year/quarter because data.table masks both functions.
+    TIME_PERIOD = paste0(lubridate::year(q_date), "-Q", lubridate::quarter(q_date)),
     .keep = "unused") %>% # sub() pattern matching and replacement
   select(TIME_PERIOD, NEER_51_US) %>%
-  group_by(TIME_PERIOD)%>%
-  summarise(LEVEL_NEER_51_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE), .groups = "drop") %>% 
+  group_by(TIME_PERIOD) %>%
+  # FIX: Track months per quarter and drop incomplete quarters (e.g., 2026-Q4 only has October).
+  summarise(
+    n_months = sum(!is.na(NEER_51_US)),
+    LEVEL_NEER_51_Q = mean(as.numeric(NEER_51_US), na.rm = FALSE),
+    .groups = "drop"
+  ) %>%
+  filter(n_months == 3) %>%
+  select(-n_months) %>%
+  arrange(TIME_PERIOD) %>%
   mutate(LOG_NEER_51_Q = log(LEVEL_NEER_51_Q)) 
 
 glimpse(REER_clean)
@@ -178,11 +202,15 @@ head(REER_clean)
 head(TPU_index_raw)
 
 TPU_index_clean <- TPU_index_raw %>%
-  mutate("TIME_PERIOD" = sub("Q", "-Q", `DATEQ`),
-         "LEVEL_TPU_Q" = sub("Q", "-Q", `TPUQ`), 
-         "LEVEL_TPU_Q"= parse_number(as.character(LEVEL_TPU_Q)),
-         LOG_TPU_Q = log(LEVEL_TPU_Q))%>%
-  select(-c(DATEQ,TPUQ))
+  mutate(
+    TIME_PERIOD = sub("Q", "-Q", `DATEQ`),
+    # FIX: Removed copy-paste sub("Q", "-Q", TPUQ) on the numeric series; use as.numeric() directly (handles scientific notation too).
+    LEVEL_TPU_Q = as.numeric(TPUQ),
+    LOG_TPU_Q = log(LEVEL_TPU_Q)
+  ) %>%
+  # FIX: Select only the 3 target columns (dropping unused TARIFFVOL) to match all other *_clean tables.
+  select(TIME_PERIOD, LEVEL_TPU_Q, LOG_TPU_Q) %>%
+  arrange(TIME_PERIOD)
 
 glimpse(TPU_index_clean)
 ```
@@ -192,16 +220,41 @@ glimpse(TPU_index_clean)
 Imports transformation in log
 
 ```{r}
-
 #| label: clean_Imports
+# FIX: Removed blank line above #| label so Quarto/knitr recognizes the chunk label.
+
+# FIX: The raw Imports CSV was re-saved in a European-locale Excel, turning 4-decimal numbers
+# (1960-Q1 to 1992-Q4) into dot-grouped integers (e.g., 3.8904 -> "38.904", 104.4878 -> "1.044.878"),
+# while leaving 0-3 decimal numbers at the right scale (e.g., "7.143", "65.08", "126.928", "210").
+# Previously parse_number() caused 10x and 100x jumps (inflating the Imports AR(4) sigma to 0.934).
+# This helper repairs dot-grouped strings backwards from the clean end of the series (2019-Q4)
+# and leaves an uncorrupted standard OECD CSV untouched if the file is later replaced.
+fix_excel_dots_imports <- function(x_chr) {
+  n <- length(x_chr)
+  is_grouped <- str_detect(x_chr, "^\\d+(\\.\\d{3})+$")
+  digits_num <- suppressWarnings(as.numeric(str_replace_all(x_chr, "\\.", "")))
+  out <- ifelse(is_grouped, digits_num / 1000, suppressWarnings(as.numeric(x_chr)))
+  if (n >= 2) {
+    for (i in seq(n - 1, 1, by = -1)) {
+      if (isTRUE(is_grouped[i]) && !is.na(out[i]) && !is.na(out[i + 1]) && out[i] > 3 * out[i + 1]) {
+        out[i] <- out[i] / 10
+      }
+    }
+  }
+  out
+}
 
 Imports_clean <- Imports_raw %>%
-  dplyr::arrange("TIME_PERIOD") %>%
+  # FIX: Removed quotes around TIME_PERIOD; arrange("TIME_PERIOD") sorted by a constant string (no-op).
+  dplyr::arrange(TIME_PERIOD) %>%
   mutate(
-    LEVEL_IMPORTS_Q = parse_number(as.character(OBS_VALUE)),
+    LEVEL_IMPORTS_Q = fix_excel_dots_imports(as.character(OBS_VALUE)),
     LOG_IMPORTS_Q = log(LEVEL_IMPORTS_Q)
   ) %>%
   select(TIME_PERIOD, LEVEL_IMPORTS_Q, LOG_IMPORTS_Q)
+
+# FIX: Verify Imports parsed cleanly with no NAs and no residual 10x/100x jumps.
+stopifnot(!anyNA(Imports_clean$LEVEL_IMPORTS_Q), max(abs(diff(Imports_clean$LOG_IMPORTS_Q))) < 0.5)
   
 head(Imports_clean)
 
@@ -214,9 +267,11 @@ CPI is already in percentage per annumm-growth rate. In this case, there is no n
 
 This could be a *good source of Robustness check - no need of any log-transformation*
 
-```{r}
+*Note (audit update): The raw CPI file was updated to `DF_G20_PRICES` (`UNIT_MEASURE = IX`, index base `2015 = 100`, not seasonally adjusted). Because `OBS_VALUE` is now an index level rather than a percentage growth rate, taking `log(LEVEL_CPI_Q)` below is the right transformation.*
 
+```{r}
 #| label: clean_CPI
+# FIX: Removed blank line above #| label so Quarto/knitr recognizes the chunk label.
 
 
 #CPI_clean <- DSD_PRICE_raw %>%
@@ -231,12 +286,15 @@ This could be a *good source of Robustness check - no need of any log-transforma
 
 #print(CPI_clean$LOG_CPI_Q, digits = 10)
 CPI_clean <- DSD_PRICE_raw %>%
-  select(TIME_PERIOD, OBS_VALUE)%>%
-  rename(LEVEL_CPI_Q = OBS_VALUE)%>%
+  select(TIME_PERIOD, OBS_VALUE) %>%
+  rename(LEVEL_CPI_Q = OBS_VALUE) %>%
+  # FIX: Ensure chronological order across all cleaned tables.
+  arrange(TIME_PERIOD) %>%
   mutate(LOG_CPI_Q = log(LEVEL_CPI_Q))
 head(CPI_clean)
 
 #Note: be careful of the parsing of the OBS_VALUE, it is in percentage already 
+# FIX note: With DF_G20_PRICES, OBS_VALUE is an index (2015 = 100), not a percentage growth rate, so log() is valid.
 ```
 
 #### Exports variable
@@ -245,9 +303,10 @@ head(CPI_clean)
 #| label: clean_Exports
 
 Exports_clean <- Exports_raw %>%
-  arrange("TIME_PERIOD") %>%
-  select(TIME_PERIOD, OBS_VALUE)%>%
-  rename(LEVEL_EXPORTS_Q = OBS_VALUE)%>%
+  # FIX: Removed quotes around TIME_PERIOD; arrange("TIME_PERIOD") was a no-op (leaving 1974-Q4 and 1979-Q4 first).
+  arrange(TIME_PERIOD) %>%
+  select(TIME_PERIOD, OBS_VALUE) %>%
+  rename(LEVEL_EXPORTS_Q = OBS_VALUE) %>%
   mutate(LOG_EXPORTS_Q = log(LEVEL_EXPORTS_Q))
 
 head(Exports_clean)
@@ -256,16 +315,19 @@ head(Exports_clean)
 ### Custom duties
 
 ```{r}
-#| label : clean_Tarrifs
+#| label: clean_Tariffs
+# FIX: Removed space before ":" so Quarto/knitr parses the chunk label, and corrected spelling ("Tariffs").
 
 Tariffs_clean <- Tariffs_raw %>%
   mutate(
     d = ymd(as.character(observation_date)),
-    TIME_PERIOD = paste0(year(d), "-Q", quarter(d)),
+    # FIX: Qualify lubridate::year/quarter because data.table masks both functions.
+    TIME_PERIOD = paste0(lubridate::year(d), "-Q", lubridate::quarter(d)),
     LEVEL_TARIFFS_Q = parse_number(as.character(B235RC1Q027SBEA)),
     LOG_TARIFFS_Q = if_else(LEVEL_TARIFFS_Q > 0, log(LEVEL_TARIFFS_Q), NA_real_)
   ) %>%
-  select(TIME_PERIOD, LEVEL_TARIFFS_Q, LOG_TARIFFS_Q)
+  select(TIME_PERIOD, LEVEL_TARIFFS_Q, LOG_TARIFFS_Q) %>%
+  arrange(TIME_PERIOD)
 
 head(Tariffs_clean)
 ```
@@ -279,9 +341,10 @@ head(Tariffs_clean)
 names(GDP_clean)
 names(TPU_index_clean)
 names(REER_clean)
-names(Exports_raw)
-names(Imports_raw)
-names(DSD_PRICE_raw)
+# FIX: Inspect the cleaned tables actually being merged below rather than the raw data frames.
+names(Exports_clean)
+names(Imports_clean)
+names(CPI_clean)
 names(Tariffs_clean)
 
 ```
@@ -290,7 +353,11 @@ names(Tariffs_clean)
 #| label: preliminary_merge
 
 pre_merge <- list(Imports_clean, Exports_clean, GDP_clean, REER_clean, CPI_clean, TPU_index_clean, Tariffs_clean) %>%
-  reduce(inner_join, by = "TIME_PERIOD")
+  reduce(inner_join, by = "TIME_PERIOD") %>%
+  # FIX: Sort explicitly after joining and guard against duplicate quarters before computing lags.
+  arrange(TIME_PERIOD)
+
+stopifnot(anyDuplicated(pre_merge$TIME_PERIOD) == 0)
 
 glimpse(pre_merge)
 head(pre_merge)
@@ -298,7 +365,7 @@ head(pre_merge)
 
 #### CPI-Deflator
 
-Using `premerge`, we are going to transform the nominal variables (Exports, Imports,Custom duties) into real variables using the deflator. The formula is the following:
+Using `pre_merge`, we are going to transform the nominal variables (Exports, Imports,Custom duties) into real variables using the deflator. The formula is the following:
 
 $$
 Real \ variable := ln(\frac{X_t}{P_t}) = ln(X_t) - ln(P_t)
@@ -327,6 +394,9 @@ glimpse(pre_merge)
 library(dplyr)
 
 #Because we are using the lag from dyplyr we need to recall the library to avoid any problem
+# FIX note: Re-calling library(dplyr) on an already-attached package does not reorder masking,
+# so we explicitly qualify dplyr::lag() below. Note also that LAG_*_REAL_CPI, LAG_*_REAL_NEER,
+# and LAG_*_REAL_TPU keep their "REAL_" prefix for compatibility, even though they lag nominal/index logs.
 lag_map <- c(
   LOG_GDP_Q      = "LAG_%d_REAL_GDP",
   REAL_EXPORTS_Q = "LAG_%d_REAL_EXPORTS",
@@ -338,7 +408,8 @@ lag_map <- c(
 )
 
 lag_fns <- setNames(
-  lapply(1:4, function(k) function(x) lag(x, n = k)),
+  # FIX: Use dplyr::lag() explicitly instead of unqualified lag() (which can be masked by stats::lag).
+  lapply(1:4, function(k) function(x) dplyr::lag(x, n = k)),
   as.character(1:4)
 )
 
@@ -383,37 +454,47 @@ GLP method priors under dummies observations, we add the "dummy"data to first co
 
 ```{r}
 #we start by selecting only the relevant variables, to construct Y and X
+# FIX: Select by explicit column names matching lag_map instead of fragile numeric positions
+# (1, 7, 17, 18, 11, 9, 19, 14), so upstream column changes (e.g., dropping TARIFFVOL) cannot shift Y.
+endog_vars <- names(lag_map)
+
 macro_df_clean <- macro_df_raw %>%
-  select(1, 7, 17,18, 11,9, 19, 14,
+  select(TIME_PERIOD,
+         all_of(endog_vars),
          starts_with("LAG_1_"),
          starts_with("LAG_2_"),
          starts_with("LAG_3_"),
          starts_with("LAG_4_")) %>%
   mutate(const = 1)
 
-Yraw <- as.matrix(macro_df_clean[, 2:8])
+Yraw <- as.matrix(macro_df_clean %>% select(all_of(endog_vars)))
 
 macro_est <- macro_df_clean %>% na.omit()
 
-Y <- as.matrix(macro_est[, 2:8])     # 236 x 7, sans la date
-X <- as.matrix(macro_est[, 9:37])    # 236 x 29 : 28 retards + const en dernier
+# FIX: Select Y and X by name rather than positions 2:8 and 9:37 for robustness.
+Y <- as.matrix(macro_est %>% select(all_of(endog_vars))) # 236 x 7, sans la date
+X <- as.matrix(macro_est %>% select(matches("^LAG_[1-4]_"), const)) # 236 x 29 : 28 retards + const en dernier
+# FIX: Confirm Y and X dimensions and exact variable ordering match the AR(4)/prior indexing below.
+stopifnot(identical(colnames(Y), endog_vars), ncol(X) == length(endog_vars) * 4 + 1)
 dim(Y); dim(X)        # doit donner 236 x 7 et 236 x 29
 colnames(Y)
 colnames(X)
 ```
 
-We then estimate an univariate AR with 4 lags for each of our 7 variables, sigma is the SD of the residuals, which will later be used to calibrate the variance of the prior. It measures the typical size of each variable's schocks.correction d'échelle in french.##ERROR IN THE SIGMAS i just continued the code, so we can use it once we corrected the CPI etc
+We then estimate an univariate AR with 4 lags for each of our 7 variables, sigma is the SD of the residuals, which will later be used to calibrate the variance of the prior. It measures the typical size of each variable's schocks.correction d'échelle in french. *(Note from author: ERROR IN THE SIGMAS i just continued the code, so we can use it once we corrected the CPI etc — Audit fix: this was caused by European-locale dot-formatting corruption in `GDPC1.csv` and `Imports_raw`, now fixed above.)*
 
 ```{r}
 n <- ncol(Y)
-p <-4
+p <- 4
 sigma <- numeric(n) #empty vector
 for (j in 1:n){
-  cols_j <-(0:(p - 1)) * n + j
+  cols_j <- (0:(p - 1)) * n + j
   ar_j <- lm(Y[, j] ~ X[, cols_j])
   sigma[j] <- summary(ar_j)$sigma
 }
-round(sigma,3)
+# FIX: Label sigma with variable names so each scale factor is immediately readable.
+names(sigma) <- colnames(Y)
+round(sigma, 4)
 ```
 
 The prior is translated in fake data, which we will add onto our dataframe. We build rows for given values of our hyper parameters (λ, μ, δ), according to their hyper priors from the GLP method
